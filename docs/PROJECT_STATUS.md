@@ -59,3 +59,26 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - VPN: only report connected after real traffic passes through the tunnel.
 - Preserve working versions; do not overwrite user assets without permission.
 - Do not copy proprietary Jump code or binaries into Nova.
+
+
+## Latest work — Phase 06 (2026-11-24)
+- Reviewed the account-accessible `mynovavpnproxy1/flutter_v2ray_client` source as an Xray native-TUN candidate.
+- Confirmed its Android flow: establish TUN → pass TUN FD to Xray `startLoop(config, tunFd)` → Xray built-in TUN inbound; this removes the separate tun2socks bridge in that implementation.
+- Identified two important patterns Nova must not inherit: native protector returns true if its service callback is absent (fail-open), and manager marks CONNECTED after core startup without proving user traffic.
+- The plugin repo's top-level LICENSE is MIT, but its bundled `libv2ray.aar` provenance and transitive native licenses remain unverified. It is not approved for redistribution/integration yet.
+- Full evidence: [PHASE-06-XRAY-TUN-CANDIDATE.md](PHASE-06-XRAY-TUN-CANDIDATE.md).
+- Commit: `9d77cbbf8eeb38e99ff2b1baad11deb3b3f6b1f4`.
+
+## Updated next actions
+1. Verify exact upstream/version/license provenance for `libv2ray.aar`.
+2. Locate and inspect the active Nova Android app repository; do not change a candidate/plugin repository without confirming it is the intended codebase.
+3. Build a minimal TUN test harness only after provenance and project integration path are clear.
+4. Run real TCP, DNS, UDP, IPv6, reconnect, and external-IP tests.
+5. Benchmark candidate engines on equal hardware/network/profile before selecting for speed or latency.
+
+## Repository visibility recheck — 2026-11-24
+- `mynovavpnproxy1/Jump`: private.
+- `mynovavpnproxy1/Hamid`: public.
+- `mynovavpnproxy1/flutter_v2ray_client`: public.
+- `mynovavpnproxy1/HamidHamid`: private; explicitly do not modify this repository.
+- The available GitHub connection exposes repository metadata and file operations, but no repository-visibility mutation operation. Therefore Hamid and flutter_v2ray_client have NOT been made private. Do not claim otherwise. Their visibility must be changed in GitHub repository Settings and then rechecked.
