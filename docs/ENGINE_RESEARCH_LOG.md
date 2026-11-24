@@ -63,3 +63,12 @@ Observed source revision: `953de72c84a6605844795b49233bd6b7cc35715c`
 ## Status
 Phase 1 reconnaissance: partial; key service and JNI boundary identified.
 No Nova engine code has been implemented yet. No APK build or real traffic test has been performed.
+
+
+## Latest verified progress — 2026-11-24
+
+- Phase 05 traced the Android/Flutter connector argument handoff through SharedPreferences into the Go/JNI `proxyConnectorStart` call.
+- The original Flutter/Dart producer and exact connector-options schema remain unknown.
+- Detailed evidence: [PHASE-05-CONNECTOR-INPUT-TRACE.md](PHASE-05-CONNECTOR-INPUT-TRACE.md).
+- Ongoing milestone register and next-action queue: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- Open-source versus closed-source distribution remains deferred until the engine and app are complete and release preparation begins.
