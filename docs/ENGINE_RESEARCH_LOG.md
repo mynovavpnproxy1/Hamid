@@ -72,3 +72,17 @@ No Nova engine code has been implemented yet. No APK build or real traffic test 
 - Detailed evidence: [PHASE-05-CONNECTOR-INPUT-TRACE.md](PHASE-05-CONNECTOR-INPUT-TRACE.md).
 - Ongoing milestone register and next-action queue: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - Open-source versus closed-source distribution remains deferred until the engine and app are complete and release preparation begins.
+
+
+## Phase 06 — Xray native TUN candidate found (2026-11-24)
+
+Reviewed the account-accessible `mynovavpnproxy1/flutter_v2ray_client` repository. Its Android VPN service establishes a `VpnService` TUN interface and passes the TUN FD directly to Xray's `CoreController.startLoop(config, tunFd)`, using an Xray `tun` inbound. This is a potentially simpler data path than the Jump TUN-to-SOCKS bridge.
+
+Source review also found risks that Nova must avoid:
+- Native socket protection is fail-open when the callback listener is missing.
+- The manager marks the state CONNECTED after core startup, without independently proving user traffic.
+- The plugin's MIT license does not by itself establish redistribution rights for the bundled `libv2ray.aar` and all native dependencies.
+
+This candidate is documented but not approved or integrated. The AAR's exact provenance/license must be checked, and the active Nova app repository must be located before implementation.
+
+Detailed report: [PHASE-06-XRAY-TUN-CANDIDATE.md](PHASE-06-XRAY-TUN-CANDIDATE.md)
