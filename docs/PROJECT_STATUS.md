@@ -109,3 +109,10 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - A separate activity message type 26 carries `nodeID`; the service consumes it and calls `proxyServiceSetActiveProxyNodeChannel(String)`.
 - The original producer of message type 5 and the Flutter/Dart event consumers remain unknown. No mapping to `connectorStartId` or `connectorStartOptions` is established.
 - No engine implementation, build, or traffic test was performed.
+
+## Phase 05 — Flutter bridge findings (2026-11-25)
+- `keepConnectTask(String)` is the Android method-channel entry that forwards the argument as `mainNodeID` in service message type 5. The VPN service stores it in static in-memory state and later passes it to the native active-node setter during first-open handling.
+- Service broadcast keys 29 and 32 each forward a `node` String as EventChannel event 7 (`PROXYNODECHANNEL`). The schema of this string is still unknown.
+- API config loader output is separately forwarded as event 10 (`APICONFIGLOADERRESULT`); no link to node-channel payload or connector options is proven.
+- The Flutter/Dart caller is AOT-compiled and was not recovered as readable source in this inspection.
+- No Nova engine implementation, APK build, or real-traffic test has been completed.
