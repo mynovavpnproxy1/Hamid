@@ -202,3 +202,12 @@ The source that initially chooses/provides `mainNodeID` and the Dart/AOT consume
 Evidence: `vpn/service/i$a.smali` (message type 5, lines 352-383); `vpn/service/i.smali` (`f()` returns static `q`, and `A(String)` sets it); `vpn/service/i$a$d.smali` (first-open native setter); `vpn/service/i$a$b.smali` (switch-node setter); `xvpn_core/XvpnCorePlugin$b2.smali` (type-26 sender); `vpn/util/e.smali` (broadcast action names).
 
 Next: trace the caller that constructs message type 5 and supplies `mainNodeID`, then inspect the Flutter AOT string/method-channel clues for event IDs 7/10 and `connect`.
+
+### 13. Keep-connect producer and node-channel event bridge (2026-11-25)
+The previously unresolved Android-side producer of `mainNodeID` is now identified: method-channel method `keepConnectTask` is handled in `XvpnCorePlugin.d(...)`. Its coroutine `XvpnCorePlugin$x0` obtains the call argument as a String, places it in map key `mainNodeID`, and sends service message type 5 through `vpn/util/e.b(...)`. The VPN service receiver reads that extra, stores it in static in-memory field `i.q`, then invokes `r0()`; the first-open path reads `i.q` and calls `proxyServiceSetActiveProxyNodeChannel(String)` if non-empty. This closes the Android plugin handoff, but the Dart/AOT caller that supplies the String remains unavailable in readable source.
+
+The activity-side receiver also consumes service broadcast message keys 29 and 32. Both read the String extra `node`; when non-null they emit EventChannel event `PROXYNODECHANNEL` (enum value 7) with the raw string. This confirms two native-to-Flutter node-channel update paths, but does not disclose the payload schema or whether the strings are full configs versus node metadata. `APICONFIGLOADERRESULT` remains a separate event (enum value 10); no proven dataflow joins it to `PROXYNODECHANNEL` or `connectorStartOptions`.
+
+Evidence: `xvpn_core/XvpnCorePlugin.smali` method dispatcher (`keepConnectTask`); `XvpnCorePlugin$x0.smali` (String argument -> `mainNodeID` -> message type 5); `vpn/service/i$a.smali` (type-5 consumer); `XvpnCorePlugin$mMsgReceiver$1.smali` (keys 29/32 -> event 7); `xvpn_core/d.smali` (event numeric values); `xvpn_core/o.smali` (event/content envelope).
+
+Remaining unknowns: Flutter AOT caller and data model; payload schema for `node`; API-config result schema and any app-side transformation; relation, if any, between selected node IDs and connector start options.
