@@ -141,3 +141,10 @@ Upstream AndroidLibXrayLite declares LGPL-3.0 and the referenced Xray-core sourc
 - Commits: initial service verification `e4d7cd4bcc59ae3ddfb18671b36f14cc6bc1a9ae`; initial UI gate `7a8e626a55945740a30b0b751483b37b616e0043`; restored-session verification service `e1be94c9c16250ffdda4cd619ec9df17dfc2a5bb` and UI `824642bf0fc2a8f042b93af7a0d4d6e3d9c18c1f`.
 - GitHub file fetches verified both modified Dart files and the dependency pin. The commit status endpoint currently returns no checks; no CI success, APK artifact, native JUnit pass, or physical-device traffic test has yet been observed.
 - This HTTPS probe is a first IPv4 TCP/HTTPS data-plane gate only. It does not establish UDP, IPv6 tunneling, DNS leak resistance, kill-switch behavior, reconnect stability, or AAR redistribution clearance.
+
+
+### CI workflow validation correction — 2026-11-25
+- Audited the active app workflow in `mynovavpnproxy1/HamidHamid`: Android steps run with `app/` as the working directory; `flutter pub get` resolves the app's Git-pinned plugin; Android Gradle files are generated under `app/android`; and the Gradle module name `:flutter_v2ray_client` matches the plugin package name.
+- Corrected formatting validation to be non-mutating and to cover both `lib` and the existing `test` directory. Flutter tests are conditionally skipped only when no Dart test files exist. Native plugin JUnit tests remain ordered before debug APK build and artifact upload.
+- Workflow commits: `f43291b3305183dc31391020f2a16a275cf32d76` and final correction `a2758b8a6fc9602c2dd4097c1f450a96d33f5eff`.
+- The available workflow-run lookup returns only pull-request-triggered runs, while combined commit status shows no checks. Push-run result is therefore unknown; no APK or test success is claimed.
