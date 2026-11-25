@@ -190,3 +190,15 @@ The Android event enum `xvpn_core/d.smali` includes `PROXYNODECHANNEL` (integer 
 2. Inspect all-node/active-node returned content only if a runtime sample or an independently documented schema becomes available. The decompiled Java wrapper alone cannot reveal native return values.
 3. Trace the selected `nodeID` persistence source and compare it with connector ID/options, without assuming they are equivalent.
 4. Continue treating the connector-options string and native core implementation as opaque until direct evidence is recovered.
+
+
+### 12. Selected-node handoff and in-memory source (2026-11-25)
+The Android service receiver handles message type 5 by reading the Intent string extra `mainNodeID`. If non-null, it calls the synthetic setter `i.A(String)`, then invokes `r0()`. The getter `i.f()` returns the same static field `i.q`; the first-open coroutine reads that value and passes it to `proxyServiceSetActiveProxyNodeChannel(String)` when non-empty. This establishes an in-memory handoff for the main/keep-connected node ID, not durable persistence: no SharedPreferences write for `mainNodeID` was found in the inspected path.
+
+A separate activity-to-service message path is visible in `XvpnCorePlugin$b2.smali`: it sends message type 26 with map key `nodeID` to the service action. The service-side switch-node coroutine reads Intent extra `nodeID` and calls `proxyServiceSetActiveProxyNodeChannel(String)`. The broadcast helper uses action `app.jumpjumpvpn.jumpjumpvpn.vpn.action.service`; the activity-side helper uses `app.jumpjumpvpn.jumpjumpvpn.vpn.action.activity`.
+
+The source that initially chooses/provides `mainNodeID` and the Dart/AOT consumer remain unresolved. This does not establish any mapping to `connectorStartId` or `connectorStartOptions`.
+
+Evidence: `vpn/service/i$a.smali` (message type 5, lines 352-383); `vpn/service/i.smali` (`f()` returns static `q`, and `A(String)` sets it); `vpn/service/i$a$d.smali` (first-open native setter); `vpn/service/i$a$b.smali` (switch-node setter); `xvpn_core/XvpnCorePlugin$b2.smali` (type-26 sender); `vpn/util/e.smali` (broadcast action names).
+
+Next: trace the caller that constructs message type 5 and supplies `mainNodeID`, then inspect the Flutter AOT string/method-channel clues for event IDs 7/10 and `connect`.
