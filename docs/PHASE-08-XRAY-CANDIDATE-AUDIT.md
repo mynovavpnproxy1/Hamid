@@ -1,0 +1,49 @@
+# Phase 08 — Xray TUN candidate static audit
+Date: 2026-11-25. Candidate: `mynovavpnproxy1/flutter_v2ray_client`, package version 3.5.0. Static source review only; no binary execution, build, or traffic test.
+
+## Packaging and provenance
+- `pubspec.yaml` declares version 3.5.0 and Android plugin class `dev.amirzr.flutter_v2ray_client.FlutterV2rayPlugin`.
+- `android/build.gradle` declares `implementation(name: "libv2ray", ext: "aar")`, resolved from the plugin `libs` directory.
+- Top-level `LICENSE` is MIT, copyright 2025 Amir Ziari.
+- `CHANGELOG.md` claims the 3.5.0 Android package embeds Xray v26.9.9.
+- The checked-in text does not identify the AAR's exact source commit/build recipe, complete native dependency notices, or reproducible provenance. The repository MIT license alone is insufficient to approve redistribution of the AAR and embedded components.
+
+## Confirmed architecture
+`V2rayVPNService` obtains VPN consent, creates a TUN through `VpnService.Builder`, injects a TUN inbound via `Utilities.ensureTunInbound`, and passes `mInterface.getFd()` to `V2rayCoreManager.startCore(config, tunFd)`. The manager invokes `coreController.startLoop(config, tunFd)`. This is a direct native TUN path, without a separate tun2socks bridge in the inspected service path.
+
+## Critical findings
+
+### C-01 — fail-open socket protection
+`V2rayCoreManager.setUpListener` registers `Libv2ray.useProtector`. If `v2rayServicesListener == null`, the callback returns `true`. A missing Android protector is therefore treated as success. NOVA must fail closed: missing listener, exception, or `VpnService.protect(fd) == false` must reject the socket/connection.
+
+### C-02 — CONNECTED without data-plane verification
+After `coreController.startLoop(config, tunFd)` returns, the manager immediately sets `V2RAY_STATE = V2RAY_CONNECTED`. The service checks only `isV2rayCoreRunning()`. Neither proves that DNS, TCP, UDP, IPv4, or IPv6 traffic traverses the tunnel. NOVA must remain VERIFYING until an end-to-end probe through TUN succeeds.
+
+### C-03 — bypass subnet routing appears inverted
+In `establishVpnInterface`, an empty `BYPASS_SUBNETS` adds IPv4 default route `0.0.0.0/0`; a non-empty list instead adds each supplied subnet as a VPN route. Android VPN routes include matching traffic in the VPN; they do not exclude it. If this field means bypass subnets, behavior is inverted and the default route is omitted. Confirm semantics and fix before use.
+
+### C-04 — IPv6 is sinkholed, not tunneled
+The service adds a synthetic IPv6 address and `::/0` route, with a comment describing a sinkhole. This may prevent physical IPv6 bypass but does not provide IPv6 connectivity through the core. NOVA must explicitly choose fully tunneled IPv6 or intentionally disabled IPv6 and test for leaks.
+
+### C-05 — DNS policy has a hard-coded fallback
+The service extracts literal IP DNS entries from config and otherwise adds `1.1.1.1` and `8.8.8.8`. This is not a validated profile DNS policy. NOVA should route configured DNS through TUN and test that failure cannot trigger physical-network fallback.
+
+### C-06 — lifecycle/cleanup
+The candidate marks CONNECTED before a data-plane probe and uses multiple cleanup paths, including direct `onDestroy()` calls. NOVA needs serialized start/stop/revoke/network-change transitions, one idempotent cleanup path, and must stop native use of the TUN FD before closing it.
+
+## Decision
+**Not approved for direct integration or redistribution.** It is a useful architectural reference for Android TUN FD -> native core, but fails NOVA's fail-closed and verified-connected requirements; bypass-subnet behavior needs correction; and native AAR provenance/license remains unproven. Do not copy the current service/manager implementation into NOVA.
+
+## Evidence files inspected
+- `pubspec.yaml`, `LICENSE`, `android/build.gradle`, `CHANGELOG.md`
+- `FlutterV2rayPlugin.java`, `v2ray/V2rayController.java`
+- `v2ray/services/V2rayVPNService.java`
+- `v2ray/core/V2rayCoreManager.java`
+- `v2ray/interfaces/V2rayServicesListener.java`
+
+## Next
+1. Verify AAR source, exact core commit, Go build recipe, dependency notices, and redistribution terms.
+2. Identify the actual NOVA application repository/integration target before adding runtime code.
+3. Implement NOVA-owned fail-closed protection, serialized service lifecycle, and post-start data-plane verification.
+4. Resolve bypass route semantics and explicit IPv6/DNS policy.
+5. Build a minimal TUN harness and run real IPv4/TCP, DNS, UDP, IPv6 policy, reconnect, and leak tests.
