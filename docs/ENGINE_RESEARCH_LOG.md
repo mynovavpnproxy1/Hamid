@@ -144,3 +144,9 @@ Next: inspect Dart AOT consumers of event IDs 7/10 and the source of persisted `
 
 ### Node-selection handoff update — 2026-11-25
 Newly verified Android-side trace: service message type 5 reads `mainNodeID`, stores it in static in-memory field `i.q` through `i.A(String)`, then calls `r0()`. The first-open path reads that field via `i.f()` and, when non-empty, invokes `proxyServiceSetActiveProxyNodeChannel(String)`. The inspected path does not show SharedPreferences persistence for `mainNodeID`. Separately, activity message type 26 carries `nodeID` to the service; the service reads that extra and directly calls the same native node-channel setter. This remains a separate proxy-service path; no relation to connector ID/options is proven. See Phase 05, section 12.
+
+### Flutter bridge findings — 2026-11-25
+- Method-channel `keepConnectTask` accepts a String argument in the Android plugin coroutine, sends it as `mainNodeID` in service message type 5, and the service stores it in memory before the first-open native active-node setter. The Dart/AOT caller remains opaque.
+- Service broadcast keys 29 and 32 each carry a `node` String and are forwarded to Flutter as `PROXYNODECHANNEL` event 7. The payload remains opaque at the Java layer.
+- API config loader result is event 10 and remains a separate opaque String event. No verified dataflow connects it to node-channel data or connector options.
+- These traces describe the reference app only; no reference native engine code was copied or executed.
