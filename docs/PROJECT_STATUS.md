@@ -94,3 +94,11 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - Detailed trace: [PHASE-05-CONNECTOR-INPUT-TRACE.md](PHASE-05-CONNECTOR-INPUT-TRACE.md).
 - New inspected source files include `XvpnCorePlugin.smali`, `XvpnCorePlugin$r2.smali`, `vpn/service/i.smali`, `vpn/service/i$a.smali`, `vpn/service/i$c$b.smali`, `vpn/service/i$a$d.smali`, and the SDK callback/API declarations.
 - Phase 05 remains partial; no Dart producer, connector-options schema, native core implementation, Nova engine code, APK, or traffic test has been produced.
+
+
+## Phase 05 event bridge update — 2026-11-25
+- The API config-loader callback interface is `loadFinished(String, boolean, String)`. Android posts the third string argument to the main thread, then forwards it through EventChannel as `{event: 10, content: <string>}` under `APICONFIGLOADERRESULT`. Android does not parse the string or visibly pass it to the connector start call.
+- Event enum value 7 is `PROXYNODECHANNEL`; value 10 is `APICONFIGLOADERRESULT`. EventChannel emits a two-field map: integer `event` and string `content`.
+- The VPN service calls native getters for active/all proxy node channels and logs the returned strings. Node switching reads a `nodeID` Intent extra and passes it to `proxyServiceSetActiveProxyNodeChannel(String)`.
+- This confirms a node-ID selection interface and asynchronous config-loader event transport, but not the native JSON schema, the selected-node data model, or any relationship between node IDs and connector IDs/options.
+- No new implementation/build/traffic test was performed.
