@@ -8,6 +8,21 @@ Date: 2026-11-25. Candidate: `mynovavpnproxy1/flutter_v2ray_client`, package ver
 - `CHANGELOG.md` claims the 3.5.0 Android package embeds Xray v26.9.9.
 - The checked-in text does not identify the AAR's exact source commit/build recipe, complete native dependency notices, or reproducible provenance. The repository MIT license alone is insufficient to approve redistribution of the AAR and embedded components.
 
+## Upstream licensing evidence discovered
+
+The plugin Java code imports the `libv2ray` API and uses `Libv2ray.useProtector`, `CoreController.startLoop`, and related interfaces. The upstream `2dust/AndroidLibXrayLite` source exposes the corresponding Android wrapper API and documents building its AAR with `gomobile bind`. At inspected upstream commit `b5a377087e74eaa34e86718710b04c50f4b767f5`:
+- `LICENSE` declares **GNU LGPL v3** for AndroidLibXrayLite.
+- `go.mod` depends on `github.com/xtls/xray-core` at `v1.260327.1-0.20261109052709-676eaf66f8f0`.
+- The corresponding Xray-core repository license is **Mozilla Public License 2.0**.
+
+The plugin's top-level MIT license does not replace licenses of linked native components. The API/source lineage strongly indicates that these obligations must be investigated for the bundled AAR, but the exact AAR build provenance is still unestablished: no pinned AndroidLibXrayLite commit, build log, artifact hash-to-source attestation, or complete notices are included with the candidate. Do not make a final redistribution decision until the exact AAR source/version and all bundled dependency notices are verified. Obtain legal review of LGPLv3 obligations before a closed-source/ad-supported APK distribution decision.
+
+References:
+- AndroidLibXrayLite source/build README: https://github.com/2dust/AndroidLibXrayLite/tree/b5a377087e74eaa34e86718710b04c50f4b767f5
+- AndroidLibXrayLite LGPLv3 license: https://github.com/2dust/AndroidLibXrayLite/blob/b5a377087e74eaa34e86718710b04c50f4b767f5/LICENSE
+- AndroidLibXrayLite dependency manifest: https://github.com/2dust/AndroidLibXrayLite/blob/b5a377087e74eaa34e86718710b04c50f4b767f5/go.mod
+- Xray-core MPL-2.0 license: https://github.com/XTLS/Xray-core/blob/5d8b20239ff6f5ba29a5d24124126a05c8311fcd/LICENSE
+
 ## Confirmed architecture
 `V2rayVPNService` obtains VPN consent, creates a TUN through `VpnService.Builder`, injects a TUN inbound via `Utilities.ensureTunInbound`, and passes `mInterface.getFd()` to `V2rayCoreManager.startCore(config, tunFd)`. The manager invokes `coreController.startLoop(config, tunFd)`. This is a direct native TUN path, without a separate tun2socks bridge in the inspected service path.
 
