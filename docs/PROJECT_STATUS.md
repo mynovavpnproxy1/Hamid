@@ -128,4 +128,4 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - Patched the owned `flutter_v2ray_client` fork so missing/invalid socket protector context and callback exceptions fail closed; added JUnit test source.
 - Updated the active app's pinned Git dependency to the patched commit.
 - CI execution after this patch is not yet verified. No APK build or real traffic test is claimed.
-- Remaining blockers: native CONNECTED state is not data-plane verification, bypass-subnet route logic appears inverted, IPv6 is sinkholed, DNS fallback is hard-coded, and AAR redistribution provenance/license needs independent verification.
+- Remaining blockers: native CONNECTED state is not data-plane verification, bypass-subnet API naming conflicts with include-route behavior and needs an explicit documented contract; this is not yet a confirmed routing defect, IPv6 is sinkholed, DNS fallback is hard-coded, and AAR redistribution provenance/license needs independent verification.
