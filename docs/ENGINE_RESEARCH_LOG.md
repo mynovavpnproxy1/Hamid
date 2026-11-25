@@ -64,18 +64,14 @@ Observed source revision: `953de72c84a6605844795b49233bd6b7cc35715c`
 Phase 1 reconnaissance: partial; key service and JNI boundary identified.
 No Nova engine code has been implemented yet. No APK build or real traffic test has been performed.
 
-
 ## Latest verified progress — 2026-11-24
-
 - Phase 05 traced the Android/Flutter connector argument handoff through SharedPreferences into the Go/JNI `proxyConnectorStart` call.
 - The original Flutter/Dart producer and exact connector-options schema remain unknown.
 - Detailed evidence: [PHASE-05-CONNECTOR-INPUT-TRACE.md](PHASE-05-CONNECTOR-INPUT-TRACE.md).
 - Ongoing milestone register and next-action queue: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - Open-source versus closed-source distribution remains deferred until the engine and app are complete and release preparation begins.
 
-
 ## Phase 06 — Xray native TUN candidate found (2026-11-24)
-
 Reviewed the account-accessible `mynovavpnproxy1/flutter_v2ray_client` repository. Its Android VPN service establishes a `VpnService` TUN interface and passes the TUN FD directly to Xray's `CoreController.startLoop(config, tunFd)`, using an Xray `tun` inbound. This is a potentially simpler data path than the Jump TUN-to-SOCKS bridge.
 
 Source review also found risks that Nova must avoid:
@@ -85,4 +81,39 @@ Source review also found risks that Nova must avoid:
 
 This candidate is documented but not approved or integrated. The AAR's exact provenance/license must be checked, and the active Nova app repository must be located before implementation.
 
-Detailed report: [PHASE-06-XRAY-TUN-CANDIDATE.md](PHASE-06-XRAY-TUN-CANDIDATE.md)
+Detailed report: [PHASE-06-XRAY-TUN-CANDIDATE.md](PHASE-06-XRAY-TUN-CANDIDATE.md).
+
+## Phase 05 — expanded connector input trace (2026-11-25)
+
+The Jump Android method-channel plugin's `connect` branch was re-read at source revision `953de72c84a6605844795b49233bd6b7cc35715c`. It accepts and persists a wider request than the four connector fields previously recorded:
+- Required connector/request values: `connectReqID`, `socksPort`, `connectorStartOptions`, `connectorStartId`.
+- Routing controls: `bypass` and optional `bypassApps`; the app list is converted to a set and persisted under preference key `passApps`.
+- Network/TLS controls: `preferredIps`, `httpHeaders`, `globalTlsFingerprint`, `httpProxyUrl`.
+- Diagnostic controls include `debug` and log/file-related values.
+
+The VPN manager reads the connector ID/options and request ID, applies preferred IPs, HTTP headers, TLS fingerprint, and optional HTTP proxy URL through native SDK setters, then calls `proxyConnectorStart(connectorStartId, callback, connectorStartOptions)`. The connector options remain an opaque string in the Android layer.
+
+A separate `apiConfigLoaderStart` method-channel call passes `startID/optionsJson` into the native API config loader and returns a start acknowledgment immediately. Its callback later emits a separate `APICONFIGLOADERRESULT` event. No direct dataflow from this result to connector ID/options has been proven.
+
+The SDK also exposes `proxyServiceGetActiveProxyNodeChannel`, `proxyServiceGetProxyNodeChannels`, `proxyServiceSetActiveProxyNodeChannel`, and `proxyServiceGetCoreConfig`. Android event handlers query active/all node channels and set the active channel. This confirms a native node-channel abstraction, but its relationship to `proxyConnectorStart` and its JSON schema remain unknown.
+
+Evidence paths:
+- `smali/app/jumpjumpvpn/jumpjumpvpn/xvpn_core/XvpnCorePlugin.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/xvpn_core/XvpnCorePlugin$r2.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$a.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$c$b.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$a$d.smali`
+- `smali_classes5/xvpnmobilesdk/Xvpnmobilesdk.smali`
+- `smali_classes5/xvpnmobilesdk/ProxyConnectorSupportSet.smali`
+- `smali_classes5/xvpnmobilesdk/ProxyServiceSupportSet.smali`
+
+Phase 05 remains partial. The Flutter AOT producer, connector-options schema, config-loader dataflow, native core internals, and real packet forwarding remain unverified. No proprietary Jump code/binaries were copied; no Nova engine code, APK, or traffic test was produced in this research step.
+
+## Next engineering actions
+1. Trace Android event handling for `APICONFIGLOADERRESULT` and node-channel responses, including any JSON/model parsing.
+2. Inspect Flutter AOT string/asset clues for method-channel and profile terminology; treat strings as leads, not proof of call flow.
+3. Verify provenance and redistribution licenses for the Xray AAR candidate.
+4. Define Nova's independent, versioned profile and connection-request schema before writing the TUN-to-core adapter.
+5. Build a minimal independently authored TUN proof of concept only after the engine/dependency choice is cleared.
+6. Prove TCP, DNS, UDP, IPv4/IPv6, reconnect and socket-protection behavior with real packet tests.
