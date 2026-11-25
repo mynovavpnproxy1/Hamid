@@ -152,3 +152,41 @@ Nova must define its own explicit, versioned connection request and profile sche
 ## Status
 Phase 05: expanded Android method-channel payload, runtime settings, and node-channel API surfaces confirmed. Dart/AOT producer, connector-options schema, config-loader dataflow, and native core internals remain unresolved.
 No Jump binaries or proprietary SDK code were copied into Nova. No Nova engine implementation, APK build, or real traffic test was performed.
+
+
+## Additional event/result trace — 2026-11-25
+
+### 9. API config-loader completion callback is now traced to Flutter event delivery
+The SDK callback interface `ApiConfigLoaderSupportSet` declares:
+- `loadFinished(String, boolean, String)`
+- `loadFirebaseRemoteConfig(String, String, ApiConfigFirebaseRemoteConfigLoadCallback)`
+
+The Android `XvpnCorePlugin.loadFinished(...)` implementation posts a Runnable to the main Looper, passing the third string argument. That Runnable calls the static `XvpnCorePlugin.m(String)` method. The method checks the string is non-null and publishes it to the event sink as event `APICONFIGLOADERRESULT`.
+
+The event bridge `xvpn_core/o.smali` packages every event as a map with:
+- `event`: integer enum value (for `APICONFIGLOADERRESULT`, value 10)
+- `content`: the original string
+
+It then calls Flutter's EventChannel sink `success(map)`. Thus the native API-config-loader result is forwarded as an opaque string to Flutter. The inspected Android callback does not parse it or pass it to `proxyConnectorStart`.
+
+Important limitation: the callback signature has three parameters, but this Java-side implementation forwards only the third string parameter. The semantics of the first two callback parameters and the payload schema remain unknown without native implementation/Dart consumer evidence.
+
+### 10. Proxy node-channel query and selection boundary
+The SDK declares:
+- `proxyServiceGetActiveProxyNodeChannel(): String`
+- `proxyServiceGetProxyNodeChannels(): String`
+- `proxyServiceGetCoreConfig(): String`
+- `proxyServiceSetActiveProxyNodeChannel(String)`
+
+Android's VPN-service BroadcastReceiver handles a query-active-node-channel message by calling the native getter and logging the returned string. The all-node-channels branch similarly calls `proxyServiceGetProxyNodeChannels()`. Separate receiver/coroutine handlers read the Intent extra `nodeID` and pass it to `proxyServiceSetActiveProxyNodeChannel(nodeID)`; a first-open/timer path also sets the active node using a stored node ID.
+
+This establishes that node selection uses a string node identifier and that native service methods return strings for active/all node-channel state. It still does not reveal the JSON schema, whether the returned strings contain full connection configs or only metadata, or how this proxy-service node model relates to the separate `proxyConnectorStart` API.
+
+### 11. Event enum and bridge shape
+The Android event enum `xvpn_core/d.smali` includes `PROXYNODECHANNEL` (integer 7) and `APICONFIGLOADERRESULT` (integer 10). The EventChannel bridge `xvpn_core/o.smali` emits `{event: <enum integer>, content: <string>}` to Flutter. This is a transport envelope only; it does not describe the content string's internal schema.
+
+## Revised next investigation
+1. Inspect the Flutter AOT/Dart consumer for event IDs 7 and 10 and for the `connect` method-channel map; string matches are leads, not proof of data flow.
+2. Inspect all-node/active-node returned content only if a runtime sample or an independently documented schema becomes available. The decompiled Java wrapper alone cannot reveal native return values.
+3. Trace the selected `nodeID` persistence source and compare it with connector ID/options, without assuming they are equivalent.
+4. Continue treating the connector-options string and native core implementation as opaque until direct evidence is recovered.
