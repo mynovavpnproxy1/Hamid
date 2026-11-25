@@ -140,3 +140,7 @@ Evidence files added to the inspection list:
 - `smali_classes5/xvpnmobilesdk/ApiConfigLoaderSupportSet.smali`
 
 Next: inspect Dart AOT consumers of event IDs 7/10 and the source of persisted `nodeID`; recover native JSON schema only from actual samples or upstream native documentation. Keep the connector-options schema unresolved until evidence exists.
+
+
+### Node-selection handoff update — 2026-11-25
+Newly verified Android-side trace: service message type 5 reads `mainNodeID`, stores it in static in-memory field `i.q` through `i.A(String)`, then calls `r0()`. The first-open path reads that field via `i.f()` and, when non-empty, invokes `proxyServiceSetActiveProxyNodeChannel(String)`. The inspected path does not show SharedPreferences persistence for `mainNodeID`. Separately, activity message type 26 carries `nodeID` to the service; the service reads that extra and directly calls the same native node-channel setter. This remains a separate proxy-service path; no relation to connector ID/options is proven. See Phase 05, section 12.
