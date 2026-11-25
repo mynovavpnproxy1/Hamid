@@ -117,3 +117,26 @@ Phase 05 remains partial. The Flutter AOT producer, connector-options schema, co
 4. Define Nova's independent, versioned profile and connection-request schema before writing the TUN-to-core adapter.
 5. Build a minimal independently authored TUN proof of concept only after the engine/dependency choice is cleared.
 6. Prove TCP, DNS, UDP, IPv4/IPv6, reconnect and socket-protection behavior with real packet tests.
+
+
+## Phase 05 — event/result and node-selection bridge (2026-11-25)
+
+Further inspection of the Jump Android wrappers at revision `953de72c84a6605844795b49233bd6b7cc35715c` established the following:
+
+1. The native API config-loader callback interface declares `loadFinished(String, boolean, String)` and `loadFirebaseRemoteConfig(...)`. Android's `XvpnCorePlugin.loadFinished` posts the third string argument to the main Looper; the Runnable invokes `XvpnCorePlugin.m(String)`, which publishes a non-null value as `APICONFIGLOADERRESULT`.
+2. The EventChannel sink in `xvpn_core/o.smali` receives a map containing integer `event` and string `content`. The event enum maps `PROXYNODECHANNEL` to 7 and `APICONFIGLOADERRESULT` to 10. This is only the envelope; the content string remains opaque.
+3. The VPN service invokes `proxyServiceGetActiveProxyNodeChannel()` and `proxyServiceGetProxyNodeChannels()` and logs the returned strings. Separate node-selection handlers read the Intent extra `nodeID` and pass it to `proxyServiceSetActiveProxyNodeChannel(String)`; the first-open/timer selection path also sets a stored node ID.
+4. The native SDK also declares `proxyServiceGetCoreConfig()`, but no Android callsite or returned schema has been established in this pass.
+
+These findings confirm a separate proxy-service node-channel interface and an asynchronous API-config-loader event bridge. They do not prove that the API loader's result becomes connector options, nor that node IDs are connector IDs. The actual native-returned data formats remain unknown.
+
+Evidence files added to the inspection list:
+- `smali/app/jumpjumpvpn/jumpjumpvpn/xvpn_core/d.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/xvpn_core/o.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/xvpn_core/XvpnCorePlugin$mMsgReceiver$1.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$a.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$a$b.smali`
+- `smali/app/jumpjumpvpn/jumpjumpvpn/vpn/service/i$a$d.smali`
+- `smali_classes5/xvpnmobilesdk/ApiConfigLoaderSupportSet.smali`
+
+Next: inspect Dart AOT consumers of event IDs 7/10 and the source of persisted `nodeID`; recover native JSON schema only from actual samples or upstream native documentation. Keep the connector-options schema unresolved until evidence exists.
