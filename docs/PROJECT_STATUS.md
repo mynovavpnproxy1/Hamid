@@ -116,3 +116,9 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - API config loader output is separately forwarded as event 10 (`APICONFIGLOADERRESULT`); no link to node-channel payload or connector options is proven.
 - The Flutter/Dart caller is AOT-compiled and was not recovered as readable source in this inspection.
 - No Nova engine implementation, APK build, or real-traffic test has been completed.
+
+### Phase 07 — engine contract baseline (2026-11-25)
+- Added `docs/PHASE-07-NOVA-ENGINE-CONTRACT.md` and verified the committed file.
+- Contract covers profile/request schema, core adapter boundary, service lifecycle, fail-closed protection, DNS/IP routing, and traffic/leak test gates.
+- Current status remains design/research; no native core selected, no engine code implemented, no APK built, and no real traffic test completed.
+- Next: verify candidate core source/license and exact native artifact provenance before selecting an engine.
