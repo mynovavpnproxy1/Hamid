@@ -102,3 +102,10 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - The VPN service calls native getters for active/all proxy node channels and logs the returned strings. Node switching reads a `nodeID` Intent extra and passes it to `proxyServiceSetActiveProxyNodeChannel(String)`.
 - This confirms a node-ID selection interface and asynchronous config-loader event transport, but not the native JSON schema, the selected-node data model, or any relationship between node IDs and connector IDs/options.
 - No new implementation/build/traffic test was performed.
+
+
+## Phase 05 — node-selection handoff update (2026-11-25)
+- Message type 5 delivers `mainNodeID` to the VPN service. The receiver stores it in static in-memory field `i.q`; the first-open path reads it and sets the active native proxy node channel if non-empty. No durable preference write for this value was identified in the inspected path.
+- A separate activity message type 26 carries `nodeID`; the service consumes it and calls `proxyServiceSetActiveProxyNodeChannel(String)`.
+- The original producer of message type 5 and the Flutter/Dart event consumers remain unknown. No mapping to `connectorStartId` or `connectorStartOptions` is established.
+- No engine implementation, build, or traffic test was performed.
