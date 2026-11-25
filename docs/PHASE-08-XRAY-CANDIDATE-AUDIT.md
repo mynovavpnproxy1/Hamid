@@ -19,8 +19,8 @@ Date: 2026-11-25. Candidate: `mynovavpnproxy1/flutter_v2ray_client`, package ver
 ### C-02 — CONNECTED without data-plane verification
 After `coreController.startLoop(config, tunFd)` returns, the manager immediately sets `V2RAY_STATE = V2RAY_CONNECTED`. The service checks only `isV2rayCoreRunning()`. Neither proves that DNS, TCP, UDP, IPv4, or IPv6 traffic traverses the tunnel. NOVA must remain VERIFYING until an end-to-end probe through TUN succeeds.
 
-### C-03 — bypass subnet routing appears inverted
-In `establishVpnInterface`, an empty `BYPASS_SUBNETS` adds IPv4 default route `0.0.0.0/0`; a non-empty list instead adds each supplied subnet as a VPN route. Android VPN routes include matching traffic in the VPN; they do not exclude it. If this field means bypass subnets, behavior is inverted and the default route is omitted. Confirm semantics and fix before use.
+### C-03 — bypass-subnet API naming is ambiguous (not confirmed as a routing bug)
+In `establishVpnInterface`, an empty `BYPASS_SUBNETS` adds IPv4 default route `0.0.0.0/0`; a non-empty list adds each supplied prefix as a VPN route. Android VPN routes include matching traffic in the VPN. The plugin README's "Bypass LAN Traffic" example supplies a list of public IPv4 ranges that deliberately omits private/LAN ranges, so adding those prefixes as VPN routes is consistent with an include-route strategy that leaves omitted LAN prefixes outside the VPN. However, the Dart API documentation calls the parameter "subnets to bypass the VPN", which conflicts with the actual include-route behavior. Do not label this a confirmed bug; rename/document the contract or add an explicit route mode and tests before exposing it in NOVA. The current NOVA caller passes null, so it uses the IPv4 default route.
 
 ### C-04 — IPv6 is sinkholed, not tunneled
 The service adds a synthetic IPv6 address and `::/0` route, with a comment describing a sinkhole. This may prevent physical IPv6 bypass but does not provide IPv6 connectivity through the core. NOVA must explicitly choose fully tunneled IPv6 or intentionally disabled IPv6 and test for leaks.
