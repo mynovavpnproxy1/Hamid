@@ -1,28 +1,31 @@
 # NovaVPN / Nova Engine — Project Status
 
-Last updated: 2026-11-24
+Last updated: 2026-11-25
 Canonical tracking file: this document. Update it after every verified milestone; never mark work complete without evidence.
 
 ## Current objective
 Build Nova's own Android VPN engine with real packet forwarding, low latency, high throughput, stable reconnects, and measurable performance. Do not treat a UI state, successful JNI invocation, or TUN creation as proof of working internet traffic.
 
 ## Current phase
-**Phase 05 — Connector input trace (partially complete).**
+**Phase 05 — Connector input trace (expanded, still partially complete).**
 
-Confirmed on the Jump reference source:
+Confirmed on the Jump reference source at revision `953de72c84a6605844795b49233bd6b7cc35715c`:
 - Android `VpnService` creates the TUN interface.
 - TUN file descriptor is handed to the native `hev-socks5-tunnel` bridge.
 - A local SOCKS5 endpoint is configured in the bridge path; default observed port was 55412, but runtime value may vary.
 - A separate Go/JNI SDK exposes proxy-service and proxy-connector lifecycle APIs.
-- Android persists `connectReqID`, `socksPort`, `connectorStartOptions`, and `connectorStartId` from the Flutter method-channel map.
-- The VPN manager passes `connectorStartId` and `connectorStartOptions` to `proxyConnectorStart(...)`.
+- Android `connect` method-channel map persists `connectReqID`, `socksPort`, `connectorStartOptions`, `connectorStartId`, `bypass`, `preferredIps`, `httpHeaders`, `globalTlsFingerprint`, `httpProxyUrl`, and `debug`; optional `bypassApps` is converted to a set and stored under `passApps`.
+- VPN manager applies global CDN preferred IPs, HTTP headers, TLS fingerprint, and optional HTTP proxy URL through native SDK setters before calling `proxyConnectorStart(connectorStartId, callback, connectorStartOptions)`.
+- Native SDK also exposes active/all proxy-node-channel queries, active-channel selection, and core-config retrieval. Relationship to connector startup is not yet established.
+- API config loader accepts `startID/optionsJson`, starts asynchronously, and emits a separate `APICONFIGLOADERRESULT` event. Its output-to-connector dataflow is unproven.
 - Socket-protection callback delegates to Android `VpnService.protect(int)`; Nova must fail closed if protection cannot be applied.
 
 Not established:
-- The Dart/Flutter producer of connector ID/options.
-- The exact server/profile configuration schema.
-- The exact relationship between API config-loader output and connector options.
-- The precise native proxy core/protocol implementation.
+- Dart/AOT producer of the `connect` payload.
+- Meaning/schema of `connectorStartId` and `connectorStartOptions`.
+- Exact server/profile model and selected-node validation path.
+- Whether API config-loader results feed node channels or connector arguments.
+- Native Go/JNI core internals and protocol implementations.
 - Any real traffic or performance result.
 
 ## Verified milestones and commits
@@ -33,16 +36,17 @@ Not established:
 5. API config-loader boundary — `8bf1b05b55f8f1c49fde9abb0d0675e5da524966`.
 6. Engine stack/license candidate survey — `01fe1ba23df6e4cd53ab51ae2c80e5f1e0e22cfd`.
 7. Phase 05 connector input trace — `6813a37722be42530630d9bfba4f7f4930cacb1f`.
+8. Phase 06 candidate assessment — `9d77cbbf8eeb38e99ff2b1baad11deb3b3f6b1f4`.
 
 ## Next actions — in order
-1. Trace the Flutter/Dart call sites that create the `connect` method-channel map.
-2. Trace selected server/node model into `connectorStartId` and `connectorStartOptions`; identify whether the options are inline config or a lookup token.
-3. Trace whether API config-loader results feed the selected-node/profile data.
-4. Finish the architecture decision for Nova after the exact requirements and license implications are clear.
-5. Implement a minimal Nova TUN-to-local-proxy proof of concept using independently written code and vetted dependencies.
-6. Verify TCP, DNS, UDP, reconnect, and failure handling with packet-level evidence.
+1. Trace the Flutter AOT call-site clues and Android event handlers for `APICONFIGLOADERRESULT`, active node channel, and all node channels.
+2. Determine whether the node-channel objects contain server/profile configuration or only identifiers/metadata.
+3. Verify exact upstream/version/license provenance for the candidate `libv2ray.aar`; do not integrate it before clearance.
+4. Complete the architecture decision for Nova and define the independent, versioned connection/profile schema.
+5. Implement a minimal Nova TUN-to-proxy proof of concept using independently written code and vetted dependencies.
+6. Verify TCP, DNS, UDP, IPv4/IPv6, reconnect, and failure handling with packet-level evidence.
 7. Benchmark latency (median/p95), throughput, loss/jitter, CPU, memory, battery, and thermal behavior.
-8. Integrate into the Android app, then build and test the APK.
+8. Integrate into the Android app, then build and test the APK only when the user authorizes an APK build.
 9. Before release, revisit the deferred open-source versus closed-source decision and remind the user to decide. Do not make that decision during engine development.
 
 ## Repository privacy
@@ -59,7 +63,6 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - VPN: only report connected after real traffic passes through the tunnel.
 - Preserve working versions; do not overwrite user assets without permission.
 - Do not copy proprietary Jump code or binaries into Nova.
-
 
 ## Latest work — Phase 06 (2026-11-24)
 - Reviewed the account-accessible `mynovavpnproxy1/flutter_v2ray_client` source as an Xray native-TUN candidate.
@@ -82,3 +85,12 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - `mynovavpnproxy1/flutter_v2ray_client`: public.
 - `mynovavpnproxy1/HamidHamid`: private; explicitly do not modify this repository.
 - The available GitHub connection exposes repository metadata and file operations, but no repository-visibility mutation operation. Therefore Hamid and flutter_v2ray_client have NOT been made private. Do not claim otherwise. Their visibility must be changed in GitHub repository Settings and then rechecked.
+
+## Phase 05 update — 2026-11-25
+- The Android `connect` handler's wider payload was confirmed: connector ID/options, request ID, SOCKS port, bypass settings, optional bypass-app set, preferred IPs, HTTP headers, TLS fingerprint, HTTP proxy URL, debug/log-related settings.
+- The VPN manager applies global network/TLS/HTTP values through Go/JNI setters and then calls `proxyConnectorStart` with the opaque connector ID/options.
+- Separate node-channel APIs expose active/all node channels and active-channel selection; native core config can also be queried. Their relationship to connector arguments is not proven.
+- `apiConfigLoaderStart(startID, optionsJson)` is asynchronous; callback results are emitted through `APICONFIGLOADERRESULT`. No dataflow to connector options is proven.
+- Detailed trace: [PHASE-05-CONNECTOR-INPUT-TRACE.md](PHASE-05-CONNECTOR-INPUT-TRACE.md).
+- New inspected source files include `XvpnCorePlugin.smali`, `XvpnCorePlugin$r2.smali`, `vpn/service/i.smali`, `vpn/service/i$a.smali`, `vpn/service/i$c$b.smali`, `vpn/service/i$a$d.smali`, and the SDK callback/API declarations.
+- Phase 05 remains partial; no Dart producer, connector-options schema, native core implementation, Nova engine code, APK, or traffic test has been produced.
