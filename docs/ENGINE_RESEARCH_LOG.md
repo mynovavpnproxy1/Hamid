@@ -150,3 +150,6 @@ Newly verified Android-side trace: service message type 5 reads `mainNodeID`, st
 - Service broadcast keys 29 and 32 each carry a `node` String and are forwarded to Flutter as `PROXYNODECHANNEL` event 7. The payload remains opaque at the Java layer.
 - API config loader result is event 10 and remains a separate opaque String event. No verified dataflow connects it to node-channel data or connector options.
 - These traces describe the reference app only; no reference native engine code was copied or executed.
+
+### Phase 07 — NOVA engine contract (2026-11-25)
+Created `PHASE-07-NOVA-ENGINE-CONTRACT.md` as the engine-neutral implementation baseline. It defines a versioned normalized profile envelope, immutable connection request, core adapter API, Android service state machine, fail-closed socket protection, DNS/IPv4/IPv6 routing rules, and release verification gates. It does not approve a core or claim implementation. The reference app's `keepConnectTask(String)` -> `mainNodeID` -> service type 5 path and event 7 node-channel forwarding are now documented in Phase 05. Candidate Xray AAR provenance remains unresolved; no candidate integration was performed.
