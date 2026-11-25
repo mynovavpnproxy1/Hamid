@@ -122,3 +122,10 @@ Open-source versus closed-source distribution is deliberately postponed until th
 - Contract covers profile/request schema, core adapter boundary, service lifecycle, fail-closed protection, DNS/IP routing, and traffic/leak test gates.
 - Current status remains design/research; no native core selected, no engine code implemented, no APK built, and no real traffic test completed.
 - Next: verify candidate core source/license and exact native artifact provenance before selecting an engine.
+
+### Native Xray candidate audit and protector patch — 2026-11-25
+- Added `docs/PHASE-08-XRAY-CANDIDATE-AUDIT.md` and verified the committed audit.
+- Patched the owned `flutter_v2ray_client` fork so missing/invalid socket protector context and callback exceptions fail closed; added JUnit test source.
+- Updated the active app's pinned Git dependency to the patched commit.
+- CI execution after this patch is not yet verified. No APK build or real traffic test is claimed.
+- Remaining blockers: native CONNECTED state is not data-plane verification, bypass-subnet route logic appears inverted, IPv6 is sinkholed, DNS fallback is hard-coded, and AAR redistribution provenance/license needs independent verification.
