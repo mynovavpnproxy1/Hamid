@@ -55,35 +55,100 @@ File:
 
 The API config loader method receives `startID` and `optionsJson`, then forwards them into the API-config-loader lifecycle. This is a separate method-channel operation. No direct equality or dependency between its arguments and `connectorStartId` / `connectorStartOptions` has been proven.
 
-## What this phase establishes
-The Android-side path is now confirmed:
+## Additional trace — 2026-11-25
 
-Flutter method-channel map
-→ Android plugin persists connector arguments
-→ VPN service manager reads them
-→ Go/JNI SDK receives connector ID and options string
-→ callback reports connector lifecycle events and protects sockets.
+### 5. Expanded `connect` method-channel payload
+A fresh read of `XvpnCorePlugin.smali` at the same inspected revision confirmed the method name is literally `connect`. Its incoming map contains more than the four previously documented fields.
+
+Confirmed fields and handling:
+- `connectReqID`: required integer; copied to the plugin field and persisted.
+- `socksPort`: required integer; persisted.
+- `connectorStartOptions`: required string; persisted unchanged.
+- `connectorStartId`: required string; persisted unchanged.
+- `bypass`: required boolean; persisted.
+- `bypassApps`: optional list converted to a set and stored in preferences under the key `passApps`.
+- `preferredIps`: string; persisted.
+- `httpHeaders`: string; persisted.
+- `globalTlsFingerprint`: string; persisted.
+- `httpProxyUrl`: string; persisted.
+- `debug`: boolean; persisted.
+- The same handler also prepares/persists log and file-related settings; the complete Dart-side construction remains unavailable.
+
+This establishes that connector options are only one part of a larger connection request. It does **not** establish the schema or meaning of the opaque `connectorStartOptions` string.
+
+### 6. Runtime consumption and global SDK settings
+In `vpn/service/i.smali`, the VPN manager:
+1. Reads `connectorStartOptions` and `connectorStartId` from the `xvpn_core` preferences.
+2. Reads `connectReqID` and copies it into the manager's static request-ID field.
+3. Reads `preferredIps`, `httpHeaders`, `globalTlsFingerprint`, and `httpProxyUrl`.
+4. Passes the first three relevant global values to native SDK setters:
+   - `setGlobalCdnPreferredIps(preferredIps)`
+   - `setGlobalHttpHeaders(httpHeaders)`
+   - `setGlobalTlsFingerprint(globalTlsFingerprint)`
+   - `setGlobalHttpProxyUrl(httpProxyUrl)` when non-empty.
+5. Calls `proxyConnectorStart(connectorStartId, callback, connectorStartOptions)`.
+
+The manager checks that the required connector strings and HTTP-header value are non-empty before proceeding through the observed startup path. The native SDK receives the connector options as an opaque string; the Java/Smali layer does not parse it.
+
+### 7. Node-channel APIs are a separate observable surface
+The native SDK also declares:
+- `proxyServiceGetActiveProxyNodeChannel()`
+- `proxyServiceGetProxyNodeChannels()`
+- `proxyServiceGetCoreConfig()`
+- `proxyServiceSetActiveProxyNodeChannel(String)`
+
+The VPN service event handler queries the active node channel and all node channels and returns those values to the app layer. Separate callbacks set the active node channel. These methods show that the native proxy service exposes a node/channel model and a core-config query surface.
+
+However, the inspected evidence does not prove how this proxy-service node/channel model relates to the `proxyConnectorStart` arguments, nor does the method declaration reveal the returned JSON schema or native protocol implementation.
+
+### 8. API config-loader callback boundary
+The `apiConfigLoaderStart` method-channel operation reads exactly `startID` and `optionsJson`, then invokes:
+`Xvpnmobilesdk.apiConfigLoaderStart(startID, callback, optionsJson)`.
+
+The method-channel call returns success immediately after the native start invocation. The callback later publishes a string result through the `APICONFIGLOADERRESULT` event. This confirms an asynchronous result channel, but no proven code path currently links that result to the connector's `connectorStartId` or `connectorStartOptions`.
+
+## What this phase establishes
+The confirmed path is now more detailed:
+
+Flutter method-channel `connect` map
+→ Android plugin validates/casts and persists connector + routing/global settings
+→ VPN service manager reads the persisted values
+→ global network/TLS/HTTP settings are applied to the Go/JNI SDK
+→ Go/JNI receives connector ID, callback, and opaque connector-options string.
+
+A separate API-config-loader operation accepts `startID/optionsJson` and reports results asynchronously through `APICONFIGLOADERRESULT`. The native proxy service separately exposes active/all node-channel queries and core-config retrieval.
 
 ## Still unresolved
-1. Which Dart/Flutter code creates `connectorStartId` and `connectorStartOptions`.
-2. Whether these values encode a selected server, a remote profile ID, a serialized node configuration, or a server-side lookup token.
-3. How the selected server/profile is retrieved and validated.
-4. Whether API config-loader output feeds connector arguments, and if so through which exact code path.
-5. The schema of the native connector options and the protocol/core implementation behind the JNI boundary.
+1. Which Dart/Flutter code creates the `connect` map and its connector values.
+2. Whether `connectorStartId` is a server ID, connector implementation ID, lookup key, or another identifier.
+3. The exact schema and semantics of `connectorStartOptions`.
+4. How the selected server/profile is retrieved, validated, and represented.
+5. Whether API config-loader output feeds the selected-node/profile data or connector arguments.
+6. How proxy-service node channels map to connector instances.
+7. The schema returned by native core-config/node-channel methods.
+8. The protocol engines and native implementation behind the Go/JNI boundary.
+
+The decompiled Jump repository contains Flutter AOT assets rather than editable Dart source; the original producer cannot be read as ordinary Dart from the current source snapshot. Native Go/JNI method declarations expose API names but not the internal implementation.
 
 ## Next investigation
-Trace Flutter/Dart call sites that invoke the `connect` method-channel operation and build the four-key map. Then trace the selected-node/profile model and any config-loader result consumption. Do not infer the native JSON schema from key names or logs.
+1. Search the Flutter AOT binary and asset metadata for method-channel names, connector key strings, profile/node terminology, and API-config event identifiers. Treat string presence as a lead only; it does not recover control flow or prove the producer.
+2. Trace the Android event bridge that receives `APICONFIGLOADERRESULT` and node-channel responses, then inspect any model/parser applied to those returned strings.
+3. Inspect the native library's exported symbols/metadata only to map provenance and interfaces; do not copy proprietary binaries or claim protocol support from symbol names alone.
+4. Keep the Phase 05 conclusion partial unless a real producer or native schema is recovered.
 
 ## Nova Engine implications
-Nova must define its own explicit, versioned connection request and profile schema. A connection request must bind a validated profile to a connector instance, keep the TUN/SOCKS port separate from server identity/options, and fail closed if socket protection fails. The UI must not report CONNECTED until independent TCP and DNS/UDP traffic checks pass.
+Nova must define its own explicit, versioned connection request and profile schema. Keep the selected profile identity, connector implementation ID, connector configuration, TUN descriptor, and local proxy endpoint as distinct typed fields. Validate all inputs before startup. Apply HTTP/TLS/DNS overrides only when explicitly present and validated. Socket protection must fail closed. The UI must not report CONNECTED until independent TCP and DNS/UDP traffic checks pass.
 
 ## Evidence files
-- `XvpnCorePlugin.smali`
-- `XvpnCorePlugin$r2.smali`
-- `vpn/service/i.smali`
-- `xvpnmobilesdk/Xvpnmobilesdk.smali`
-- `xvpnmobilesdk/ProxyConnectorSupportSet.smali`
+- `XvpnCorePlugin.smali` — method-channel `connect` payload and `apiConfigLoaderStart` dispatch.
+- `XvpnCorePlugin$r2.smali` — `startID/optionsJson` forwarding and asynchronous start acknowledgment.
+- `vpn/service/i.smali` — preference reads, global SDK settings, and `proxyConnectorStart`.
+- `vpn/service/i$a.smali` — active/all node-channel query events.
+- `vpn/service/i$c$b.smali` and `vpn/service/i$a$d.smali` — active node-channel setter call sites.
+- `xvpnmobilesdk/Xvpnmobilesdk.smali` — native Go/JNI API declarations.
+- `xvpnmobilesdk/ProxyConnectorSupportSet.smali` — connector callback contract.
+- `xvpnmobilesdk/ProxyServiceSupportSet.smali` — proxy-service callback contract.
 
 ## Status
-Phase 05: Android-to-JNI connector argument handoff confirmed; original producer and payload schema remain unknown.
+Phase 05: expanded Android method-channel payload, runtime settings, and node-channel API surfaces confirmed. Dart/AOT producer, connector-options schema, config-loader dataflow, and native core internals remain unresolved.
 No Jump binaries or proprietary SDK code were copied into Nova. No Nova engine implementation, APK build, or real traffic test was performed.
