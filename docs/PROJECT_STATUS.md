@@ -132,3 +132,12 @@ Open-source versus closed-source distribution is deliberately postponed until th
 
 ### Native Xray licensing gate — 2026-11-25
 Upstream AndroidLibXrayLite declares LGPL-3.0 and the referenced Xray-core source declares MPL-2.0. The plugin's MIT license is not sufficient to determine redistribution terms for its bundled native AAR. Exact AAR provenance/build recipe and complete notices remain unverified; closed-source/ad-supported distribution is not approved pending legal review.
+
+### Data-plane verification gate — 2026-11-25
+- The active Flutter app remains pinned to the owned `flutter_v2ray_client` fork at `89fdab138073333eb0eaf03ac2e16dbde874be1c`; the package name matches the generated Gradle project path `:flutter_v2ray_client`.
+- The Android CI workflow runs `flutter pub get` from `app/`, executes the native plugin unit-test task from `app/android/`, builds the debug APK, and uploads `app/build/app/outputs/flutter-apk/app-debug.apk`.
+- App connection success now requires an HTTPS request to `api.ipify.org` to return a valid IPv4 address after the native core reports CONNECTED. It retries up to three times; failure stops the engine and is treated as a failed server attempt.
+- The Home screen stays in Connecting/Verifying state until the service-level data-plane probe succeeds. The displayed ping is queried only after that gate.
+- Commits: service verification `e4d7cd4bcc59ae3ddfb18671b36f14cc6bc1a9ae`; UI gate `7a8e626a55945740a30b0b751483b37b616e0043`.
+- GitHub file fetches verified both modified Dart files and the dependency pin. The commit status endpoint currently returns no checks; no CI success, APK artifact, native JUnit pass, or physical-device traffic test has yet been observed.
+- This HTTPS probe is a first IPv4 TCP/HTTPS data-plane gate only. It does not establish UDP, IPv6 tunneling, DNS leak resistance, kill-switch behavior, reconnect stability, or AAR redistribution clearance.
