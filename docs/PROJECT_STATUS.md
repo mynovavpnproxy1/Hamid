@@ -156,3 +156,13 @@ Upstream AndroidLibXrayLite declares LGPL-3.0 and the referenced Xray-core sourc
 - Only VLESS + Reality is exposed in this phase because the active Android engine is Xray-based. WireGuard and AmneziaWG still require a separate compatible Android engine integration.
 - Automated tests were added for backend Vox request handling and Flutter location/config retrieval. GitHub Actions run for the latest integration commits is pending; no successful CI, APK, live Vox API call, or real traffic test is claimed.
 - The next gate is to add the Vox key to the host secret store, deploy the backend, confirm live locations and the first test account, then verify VLESS + Reality on a physical Android device before extending the protocol set.
+
+### UI regression repair — 2026-11-25
+- Restored the approved NOVA UI from the isolated `ui/jumpjump-reference` branch into the active app without replacing the current verified VPN service or its HTTPS data-plane gate.
+- Restored the horizontal pill-style connect control, theme-aware NOVA logo assets (light/dark), server-selection/favorites UI, and the dedicated settings screen. Restored storage for theme, favorites, and recent servers.
+- Settings entries retained: «عضو شدن»، «تونل برنامه‌های گوشی»، theme, language list, contact, FAQ, privacy, terms, and app version. The join/per-app options are marked coming soon; no nonfunctional actions are presented as implemented.
+- Fixed native status handling: repeated CONNECTED events no longer demote an already data-plane-verified session to Connecting; late CONNECTED/CONNECTING events also cannot overwrite a Disconnecting state. Restored sessions still require `verifyActiveDataPlane()`; ping refresh starts only after verification.
+- Main app commits: `dd6b0b2d0a6125b56445a440750ce9bf767dbcf4` (UI + state repair) and `863d2afeba9ba2ef5d036b838cdcdc3259021f6d` (late disconnect-event guard).
+- GitHub fetches verified the changed source files, both logo assets, and that the current `vpn_service.dart` data-plane implementation was preserved.
+- CI runs `45601917958` (NOVA VPN CI) and `45601917962` (CodeQL) both failed before runner assignment: zero steps, blank runner name, and no logs. This matches the previously observed account-level Actions execution block; it does not establish a source-code failure. No new APK artifact, successful CI, or physical-device test is claimed.
+- Next gate: resolve GitHub Actions runner/billing eligibility, then run Flutter formatting/analyzer/tests and the Android debug build. After a build, install on a physical device and verify stable status, real traffic, DNS/IPv6 behavior, and disconnect/reconnect.
